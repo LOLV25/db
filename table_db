@@ -1,0 +1,214 @@
+-- =====================================================
+-- SISTEMA DE CONTROL DE ASISTENCIA Y RENDIMIENTO ACADÉMICO
+-- Script de Creación de Base de Datos MySQL
+-- =====================================================
+
+-- Crear base de datos
+CREATE DATABASE IF NOT EXISTS academic_system
+CHARACTER SET utf8mb4 
+COLLATE utf8mb4_unicode_ci;
+
+USE academic_system;
+
+-- =====================================================
+-- TABLA: USERS (Usuarios del sistema)
+-- =====================================================
+CREATE TABLE users (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    email VARCHAR(255) UNIQUE NOT NULL,
+    password VARCHAR(255) NOT NULL,
+    role ENUM('student', 'teacher', 'admin') NOT NULL,
+    active BOOLEAN DEFAULT TRUE,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    INDEX idx_email (email),
+    INDEX idx_role (role)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- =====================================================
+-- TABLA: STUDENTS (Estudiantes)
+-- =====================================================
+CREATE TABLE students (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    user_id INT UNIQUE NOT NULL,
+    student_code VARCHAR(50) UNIQUE NOT NULL,
+    first_name VARCHAR(100) NOT NULL,
+    last_name VARCHAR(100) NOT NULL,
+    dni VARCHAR(20) UNIQUE NOT NULL,
+    birth_date DATE,
+    phone VARCHAR(20),
+    address TEXT,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+    INDEX idx_student_code (student_code),
+    INDEX idx_dni (dni),
+    INDEX idx_user_id (user_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- =====================================================
+-- TABLA: TEACHERS (Docentes)
+-- =====================================================
+CREATE TABLE teachers (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    user_id INT UNIQUE NOT NULL,
+    teacher_code VARCHAR(50) UNIQUE NOT NULL,
+    first_name VARCHAR(100) NOT NULL,
+    last_name VARCHAR(100) NOT NULL,
+    dni VARCHAR(20) UNIQUE NOT NULL,
+    phone VARCHAR(20),
+    specialty VARCHAR(255),
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+    INDEX idx_teacher_code (teacher_code),
+    INDEX idx_dni (dni),
+    INDEX idx_user_id (user_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- =====================================================
+-- TABLA: ADMINISTRATORS (Administradores)
+-- =====================================================
+CREATE TABLE administrators (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    user_id INT UNIQUE NOT NULL,
+    admin_code VARCHAR(50) UNIQUE NOT NULL,
+    first_name VARCHAR(100) NOT NULL,
+    last_name VARCHAR(100) NOT NULL,
+    dni VARCHAR(20) UNIQUE NOT NULL,
+    phone VARCHAR(20),
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+    INDEX idx_admin_code (admin_code),
+    INDEX idx_user_id (user_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- =====================================================
+-- TABLA: PERIODS (Períodos académicos)
+-- =====================================================
+CREATE TABLE periods (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    name VARCHAR(100) NOT NULL,
+    start_date DATE NOT NULL,
+    end_date DATE NOT NULL,
+    active BOOLEAN DEFAULT TRUE,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    INDEX idx_active (active),
+    INDEX idx_dates (start_date, end_date)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- =====================================================
+-- TABLA: COURSES (Cursos/Materias)
+-- =====================================================
+CREATE TABLE courses (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    course_code VARCHAR(50) UNIQUE NOT NULL,
+    name VARCHAR(255) NOT NULL,
+    description TEXT,
+    teacher_id INT NOT NULL,
+    period_id INT NOT NULL,
+    credits INT DEFAULT 3,
+    schedule VARCHAR(255),
+    active BOOLEAN DEFAULT TRUE,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    FOREIGN KEY (teacher_id) REFERENCES teachers(id) ON DELETE RESTRICT,
+    FOREIGN KEY (period_id) REFERENCES periods(id) ON DELETE RESTRICT,
+    INDEX idx_course_code (course_code),
+    INDEX idx_teacher (teacher_id),
+    INDEX idx_period (period_id),
+    INDEX idx_active (active)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- =====================================================
+-- TABLA: ENROLLMENTS (Inscripciones)
+-- =====================================================
+CREATE TABLE enrollments (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    student_id INT NOT NULL,
+    course_id INT NOT NULL,
+    enrollment_date DATE NOT NULL,
+    status ENUM('enrolled', 'dropped', 'completed') DEFAULT 'enrolled',
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (student_id) REFERENCES students(id) ON DELETE CASCADE,
+    FOREIGN KEY (course_id) REFERENCES courses(id) ON DELETE CASCADE,
+    UNIQUE KEY unique_enrollment (student_id, course_id),
+    INDEX idx_student (student_id),
+    INDEX idx_course (course_id),
+    INDEX idx_status (status)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- =====================================================
+-- TABLA: ATTENDANCE (Asistencia)
+-- =====================================================
+CREATE TABLE attendance (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    student_id INT NOT NULL,
+    course_id INT NOT NULL,
+    teacher_id INT NOT NULL,
+    attendance_date DATE NOT NULL,
+    attendance_time TIME NOT NULL,
+    status ENUM('present', 'absent', 'late', 'excused') NOT NULL,
+    notes TEXT,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (student_id) REFERENCES students(id) ON DELETE CASCADE,
+    FOREIGN KEY (course_id) REFERENCES courses(id) ON DELETE CASCADE,
+    FOREIGN KEY (teacher_id) REFERENCES teachers(id) ON DELETE RESTRICT,
+    INDEX idx_student_date (student_id, attendance_date),
+    INDEX idx_course_date (course_id, attendance_date),
+    INDEX idx_status (status)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- =====================================================
+-- TABLA: GRADES (Calificaciones)
+-- =====================================================
+CREATE TABLE grades (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    student_id INT NOT NULL,
+    course_id INT NOT NULL,
+    teacher_id INT NOT NULL,
+    evaluation_type ENUM('exam', 'homework', 'project', 'participation', 'final') NOT NULL,
+    grade DECIMAL(5,2) NOT NULL,
+    max_grade DECIMAL(5,2) DEFAULT 20.00,
+    evaluation_date DATE NOT NULL,
+    comments TEXT,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    FOREIGN KEY (student_id) REFERENCES students(id) ON DELETE CASCADE,
+    FOREIGN KEY (course_id) REFERENCES courses(id) ON DELETE CASCADE,
+    FOREIGN KEY (teacher_id) REFERENCES teachers(id) ON DELETE RESTRICT,
+    INDEX idx_student_course (student_id, course_id),
+    INDEX idx_evaluation_type (evaluation_type),
+    INDEX idx_date (evaluation_date)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- =====================================================
+-- TABLA: REPORTS (Reportes)
+-- =====================================================
+CREATE TABLE reports (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    admin_id INT NOT NULL,
+    report_type ENUM('attendance', 'grades', 'enrollment', 'general') NOT NULL,
+    title VARCHAR(255) NOT NULL,
+    parameters JSON,
+    generated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    file_path VARCHAR(500),
+    FOREIGN KEY (admin_id) REFERENCES administrators(id) ON DELETE RESTRICT,
+    INDEX idx_admin (admin_id),
+    INDEX idx_type (report_type),
+    INDEX idx_generated (generated_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- =====================================================
+-- DATOS DE PRUEBA (Opcional)
+-- =====================================================
+
+-- Insertar un usuario administrador por defecto
+-- Contraseña: admin123 (hasheada con bcrypt)
+INSERT INTO users (email, password, role) VALUES 
+('admin@institucion.edu', '$2a$10$XqJy7rXkicGzFdDqDwLgEO5Y7zKq6l6x4LGYQfFvK6jQX5Y9x8Kmu', 'admin');
+
+-- Obtener el ID del usuario creado
+SET @admin_user_id = LAST_INSERT_ID();
+
+-- Insertar el perfil del administrador
+INSERT INTO administrators (user_id, admin_code, first_name, last_name, dni, phone) VALUES 
+(@admin_user_id, 'ADM001', 'Administrador', 'Sistema', '12345678', '999999999');
